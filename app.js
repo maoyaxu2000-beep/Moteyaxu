@@ -8,9 +8,23 @@ const WORDS = window.DATA.words, SPEAKING = window.DATA.speaking,
       DIALOGUES = window.DATA.dialogues, SECURITY = window.DATA.security;
 
 /* ---------- storage ---------- */
+const _lsCache = new Map();
 const LS = {
-  get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
-  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  get(k,d){
+    if(_lsCache.has(k)) return _lsCache.get(k);
+    try{
+      const v=localStorage.getItem(k);
+      if(v==null) return d;
+      const parsed=JSON.parse(v);
+      _lsCache.set(k,parsed);
+      return parsed;
+    }catch(e){return d;}
+  },
+  set(k,v){
+    _lsCache.set(k,v);
+    try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){}
+  },
+  clearCache(){ _lsCache.clear(); }
 };
 function dateStr(d){ const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),da=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${da}`; }
 function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
@@ -30,7 +44,7 @@ function pickVoice(){
          || vs.find(v=>other.test(v.lang))
          || vs.find(v=>/^en/i.test(v.lang)) || null;
 }
-function setVoiceAccent(a){ LS.set('voiceAccent',a); pickVoice(); toast(a==='US'?'已切换为美音':'已切换为英音'); speak('Security check, please cooperate.'); refresh(); }
+function setVoiceAccent(a){ if(a==='US'&&typeof window.__loadUsAudioIdx==='function') window.__loadUsAudioIdx(); LS.set('voiceAccent',a); pickVoice(); toast(a==='US'?'已切换为美音':'已切换为英音'); speak('Security check, please cooperate.'); refresh(); }
 if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
 /* 朗读语速：数值就是实际播放倍速，正常 = 1.0x。
    旧版存的是系统朗读语速（默认 0.85 才是正常），这里一次性换算成新的倍速，学员听到的速度不变 */
@@ -83,6 +97,18 @@ async function audioBlobUrl(set,key){
     if(u0!==player.src){ URL.revokeObjectURL(u0); audioUrlCache.delete(k0); }
   }
   return url;
+}
+/* 后台空闲时预解密下一句音频，点喇叭几乎零延迟 */
+function preloadAudio(text, voice){
+  if(!text || !window.ACCESS || !navigator.onLine) return;
+  const set = (voiceAccent()==='US'?'us':'gb') + (voice==='b'?'2':'');
+  const key = audioKey(text);
+  if(!hasAudio(set, key)) return;
+  const id = set + '/' + key;
+  if(audioUrlCache.has(id)) return;
+  const run = () => { audioBlobUrl(set, key).catch(()=>{}); };
+  if(typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1200 });
+  else setTimeout(run, 180);
 }
 /* iPhone 只允许在手指点击时开始播放；先在第一次点击时用一段静音「解锁」播放器，
    之后解密完成再播放（已经离开点击事件）也不会被拦截 */

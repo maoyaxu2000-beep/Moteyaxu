@@ -113,7 +113,7 @@
       if(!r.ok) throw new Error('data');
       const text = td.decode(await aesDecrypt(key, await r.arrayBuffer()));
       new Function(text)();                                          // 定义 window.DATA
-      for(const s of APP_SCRIPTS) await loadScript(s);
+      await Promise.all(APP_SCRIPTS.map(loadScript));
       if(!blocked) hideGate();
       addWatermark();
     }catch(e){

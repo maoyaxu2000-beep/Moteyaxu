@@ -259,8 +259,15 @@ srsSeedOnce();
 ========================================================= */
 /* ---------- 收藏：以英文原句的哈希为 key，内容一起存下来，不依赖词库顺序 ---------- */
 function favKey(en){ return audioKey(en); }
+let _favSet = null, _favRef = null;
 function favList(){ return LS.get('favs', []); }
-function isFav(en){ const k = favKey(en); return favList().some(f => f.k === k); }
+function favSet(){
+  const a = favList();
+  if(!_favSet || _favRef !== a){ _favRef = a; _favSet = new Set(a.map(f => f.k)); }
+  return _favSet;
+}
+function invalidateFavSet(){ _favSet = null; }
+function isFav(en){ return favSet().has(favKey(en)); }
 function lnData(en, cn){ return `data-en="${esc(en)}" data-cn="${esc(cn || '')}"`; }
 function favBtn(en, cn){
   return `<span class="ln-btn fav${isFav(en) ? ' on' : ''}" data-fk="${favKey(en)}" ${lnData(en, cn)} role="button" aria-label="收藏" onclick="event.stopPropagation();toggleFav(this)">${icon('star')}</span>`;
@@ -285,6 +292,7 @@ function toggleFav(el){
   if(i >= 0){ a.splice(i, 1); toast('已取消收藏'); }
   else { a.unshift({ k, en, cn, t: Date.now() }); toast('已收藏'); }
   LS.set('favs', a);
+  invalidateFavSet();
   document.querySelectorAll(`[data-fk="${k}"]`).forEach(e => e.classList.toggle('on', i < 0));
 }
 
@@ -789,6 +797,7 @@ function themeEffective(){
 function applyTheme(){
   const t = themeEffective();
   document.documentElement.setAttribute('data-theme', t);
+  document.documentElement.style.colorScheme = t;
   const m = document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute('content', t === 'dark' ? '#0b1424' : '#111d33');
 }
 function setTheme(p){ LS.set('theme', p); applyTheme(); refresh(); }

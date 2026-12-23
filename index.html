@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#111d33">
+<meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex, nofollow">
 <title>五班英语角 · 空保执勤英语</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -19,6 +20,7 @@
     var p = JSON.parse(localStorage.getItem('theme') || '"auto"');
     var dark = p === 'dark' || (p !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
   }catch(e){}
   function log(m){ try{ var a = JSON.parse(localStorage.getItem('wbErr') || '[]'); a.push({ t: Date.now(), m: String(m).slice(0, 300) }); localStorage.setItem('wbErr', JSON.stringify(a.slice(-30))); }catch(e){} }
   window.addEventListener('error', function(e){
@@ -50,9 +52,21 @@
 
 <!-- 学习内容与语音都是加密的：lock.js 验证邀请码、解密后再加载 app.js / engine.js / drills.js -->
 <script src="audio/gb.js" async></script>
-<script src="audio/us.js" async></script>
 <script src="audio/gb2.js" async></script>
-<script src="audio/us2.js" async></script>
+<script>
+/* 美音索引按需加载：默认英音首屏少抢占 2 个请求；若用户已选美音则立即加载，否则首屏后再后台加载 */
+(function(){
+  function loadUs(){
+    if(window.__usIdxLoaded) return; window.__usIdxLoaded = true;
+    ["audio/us.js","audio/us2.js"].forEach(function(src){
+      var s = document.createElement("script"); s.src = src; s.async = true; document.head.appendChild(s);
+    });
+  }
+  window.__loadUsAudioIdx = loadUs;
+  try{ if(JSON.parse(localStorage.getItem("voiceAccent")||"\"GB\"")==="US"){ loadUs(); return; } }catch(e){}
+  window.addEventListener("load", function(){ setTimeout(loadUs, 1500); });
+})();
+</script>
 <script src="icons.js"></script>
 <script src="lock.js"></script>
 <script>

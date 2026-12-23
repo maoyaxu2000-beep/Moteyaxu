@@ -53,18 +53,51 @@ function totalXP(){ return LS.get('xp',0); }
 function addXP(n){ LS.set('xp', totalXP()+n); }
 function userLevel(){ return 1 + Math.floor(totalXP()/150); }
 
-/* ---------------- 地图渲染 ---------------- */
+/* ---------------- 地图渲染（默认仅展开当前学习单元，大幅减少 DOM 提升切页流畅度） ---------------- */
+let _openMapUnits = null;
+function initOpenMapUnits(nodes){
+  if(_openMapUnits) return _openMapUnits;
+  _openMapUnits = new Set();
+  const next = nodes.find(n => !nodeCompleted(n)) || nodes[0];
+  if(next) _openMapUnits.add(next.unitId);
+  return _openMapUnits;
+}
+function toggleMapUnit(uid){
+  const nodes = buildMapNodes();
+  const open = initOpenMapUnits(nodes);
+  if(open.has(uid)) open.delete(uid); else open.add(uid);
+  const el = document.querySelector(`.map-unit[data-uid="${uid}"]`);
+  if(el) el.classList.toggle('collapsed', !open.has(uid));
+  else refresh();
+}
+function toggleAllMapUnits(){
+  const nodes = buildMapNodes();
+  const open = initOpenMapUnits(nodes);
+  if(open.size >= UNITS.length){
+    open.clear();
+    const next = nodes.find(n => !nodeCompleted(n)) || nodes[0];
+    if(next) open.add(next.unitId);
+  }else{
+    UNITS.forEach(u => open.add(u.id));
+  }
+  refresh();
+}
 function renderMap(){
   const nodes = buildMapNodes();
+  const openUnits = initOpenMapUnits(nodes);
+  const allOpen = openUnits.size >= UNITS.length;
   const xp = totalXP(), level = userLevel();
   let html = `<div class="view">
     <div class="welcome-card" style="padding:28rem 26rem;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
         <div>
           <div style="font-size:18px;font-weight:800;">闯关地图</div>
-          <div style="font-size:11px;opacity:.8;margin-top:4rem;">Lv.${level} · 累计 ${xp} XP</div>
+          <div style="font-size:11px;opacity:.8;margin-top:4rem;">Lv.${level} · 累计 ${xp} XP · 点单元标题展开/收起</div>
         </div>
-        <button class="chip" style="background:rgba(255,255,255,.15);color:#fff;border:none;" onclick="openFreeStudy()">自由学习模式</button>
+        <div style="display:flex;gap:8px;flex-shrink:0;">
+          <button class="chip" style="background:rgba(255,255,255,.15);color:#fff;border:none;" onclick="toggleAllMapUnits()">${allOpen?'收起':'展开全部'}</button>
+          <button class="chip" style="background:rgba(255,255,255,.15);color:#fff;border:none;" onclick="openFreeStudy()">自由学习</button>
+        </div>
       </div>
     </div>`;
 
@@ -76,14 +109,15 @@ function renderMap(){
       const unitLessons = nodes.filter(n=>n.unitId===u.id);
       const doneCount = unitLessons.filter(nodeCompleted).length;
       const unitUnlocked = nodeUnlocked(i, nodes);
-      html += `<div class="map-unit">
-        <div class="map-unit-head ${unitUnlocked?'':'locked'}">
+      const isCollapsed = !openUnits.has(u.id);
+      html += `<div class="map-unit${isCollapsed?' collapsed':''}" data-uid="${u.id}">
+        <div class="map-unit-head ${unitUnlocked?'':'locked'}" onclick="toggleMapUnit('${u.id}')">
           <div class="map-unit-icon">${icon(u.icon)}</div>
           <div>
             <div class="map-unit-title">${esc(u.title)}</div>
             <div class="map-unit-sub">${esc(u.titleEn)}</div>
           </div>
-          <div class="map-unit-progress">${doneCount}/${unitLessons.length}</div>
+          <div class="map-unit-progress">${doneCount}/${unitLessons.length}<span class="map-unit-chev">▾</span></div>
         </div>
         <div class="map-path">`;
     }
